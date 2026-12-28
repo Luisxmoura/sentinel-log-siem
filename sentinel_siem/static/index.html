@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sentinel Log SIEM — SOC Dashboard</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --surface: #12192e;
+      --surface-alt: #18223d;
+      --border: #263459;
+      --text: #e6ecf8;
+      --muted: #93a4c8;
+      --accent: #38bdf8;
+      --critical: #ef4444;
+      --high: #f97316;
+      --medium: #eab308;
+      --low: #22c55e;
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 20px;
+    }
+    .container { max-width: 1360px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid var(--border);
+    }
+    header h1 { font-size: 1.45rem; letter-spacing: 0.3px; }
+    header h1 span { color: var(--accent); }
+    .subtitle { color: var(--muted); font-size: 0.88rem; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    button, select, input, textarea {
+      font: inherit; color: var(--text); background: var(--surface-alt);
+      border: 1px solid var(--border); border-radius: 6px; padding: 7px 11px;
+    }
+    button { cursor: pointer; font-weight: 600; transition: background 0.15s; }
+    button:hover { background: #223055; }
+    button.primary { background: #0284c7; border-color: #38bdf8; }
+    button.primary:hover { background: #0369a1; }
+    .kpis {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px; margin-bottom: 18px;
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px 16px;
+    }
+    .kpi-label { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.6px; }
+    .kpi-value { font-size: 1.9rem; font-weight: 700; margin-top: 4px; }
+    .sev-CRITICAL { color: var(--critical); }
+    .sev-HIGH { color: var(--high); }
+    .sev-MEDIUM { color: var(--medium); }
+    .sev-LOW { color: var(--low); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 18px; }
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+    h2 { font-size: 1rem; margin-bottom: 10px; color: #cbd5f5; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 0.73rem; font-weight: 700; letter-spacing: 0.4px;
+    }
+    .badge-CRITICAL { background: rgba(239, 68, 68, 0.18); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.5); }
+    .badge-HIGH { background: rgba(249, 115, 22, 0.18); color: #fdba74; border: 1px solid rgba(249, 115, 22, 0.5); }
+    .badge-MEDIUM { background: rgba(234, 179, 8, 0.18); color: #fde047; border: 1px solid rgba(234, 179, 8, 0.5); }
+    .badge-LOW { background: rgba(34, 197, 94, 0.18); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.5); }
+    .mitre-tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.76rem;
+      background: #1c294a; border: 1px solid #304475; padding: 2px 6px; border-radius: 4px; color: var(--accent);
+    }
+    .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .filters input { flex: 1; min-width: 200px; }
+    .evidence {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.75rem;
+      color: var(--muted); white-space: pre-wrap; word-break: break-all; margin-top: 4px;
+    }
+    .ingest-panel { margin-bottom: 18px; }
+    .ingest-panel textarea { width: 100%; min-height: 110px; font-family: ui-monospace, monospace; font-size: 0.82rem; margin: 8px 0; }
+    .status-msg { font-size: 0.85rem; color: var(--accent); margin-left: 10px; }
+    .empty { color: var(--muted); padding: 14px 0; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1><span>Sentinel</span> Log SIEM</h1>
+        <p class="subtitle">Blue Team SOC Dashboard &middot; Multi-Source Log Analytics &amp; MITRE ATT&amp;CK Detection</p>
+      </div>
+      <div class="actions">
+        <button id="refreshBtn" type="button">Refresh</button>
+        <button id="exportJsonBtn" type="button">Export JSON</button>
+        <button id="exportCsvBtn" type="button">Export CSV</button>
+      </div>
+    </header>
+
+    <section class="kpis">
+      <div class="card"><div class="kpi-label">Total Events</div><div class="kpi-value" id="kpiEvents">0</div></div>
+      <div class="card"><div class="kpi-label">Open / Investigating</div><div class="kpi-value" id="kpiOpen">0</div></div>
+      <div class="card"><div class="kpi-label">Critical</div><div class="kpi-value sev-CRITICAL" id="kpiCritical">0</div></div>
+      <div class="card"><div class="kpi-label">High</div><div class="kpi-value sev-HIGH" id="kpiHigh">0</div></div>
+      <div class="card"><div class="kpi-label">Medium</div><div class="kpi-value sev-MEDIUM" id="kpiMedium">0</div></div>
+      <div class="card"><div class="kpi-label">Total Alerts</div><div class="kpi-value" id="kpiAlerts">0</div></div>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <h2>MITRE ATT&amp;CK Coverage</h2>
+        <div id="mitreContainer"><p class="empty">No detections yet.</p></div>
+      </div>
+      <div class="card">
+        <h2>Top Source IPs</h2>
+        <div id="ipContainer"><p class="empty">No source IPs recorded yet.</p></div>
+      </div>
+    </section>
+
+    <section class="card ingest-panel">
+      <h2>Live Log Ingestion</h2>
+      <p class="subtitle">Paste SSH/auth.log, Nginx/Apache, UFW/iptables, or JSON log lines to parse and run detections immediately.</p>
+      <textarea id="ingestInput" placeholder="Dec 28 03:15:01 web-01 sshd[1234]: Failed password for root from 198.51.100.42 port 55001 ssh2"></textarea>
+      <div>
+        <button id="ingestBtn" class="primary" type="button">Ingest &amp; Analyze</button>
+        <span id="ingestStatus" class="status-msg"></span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Security Alerts</h2>
+      <div class="filters">
+        <input id="searchInput" type="search" placeholder="Search IP, rule, title, description..." />
+        <select id="severityFilter">
+          <option value="">All severities</option>
+          <option value="CRITICAL">CRITICAL</option>
+          <option value="HIGH">HIGH</option>
+          <option value="MEDIUM">MEDIUM</option>
+          <option value="LOW">LOW</option>
+        </select>
+        <select id="statusFilter">
+          <option value="">All statuses</option>
+          <option value="open">Open</option>
+          <option value="investigating">Investigating</option>
+          <option value="resolved">Resolved</option>
+          <option value="false_positive">False Positive</option>
+        </select>
+        <button id="applyFilterBtn" type="button">Apply</button>
+      </div>
+      <div id="alertsContainer"><p class="empty">Loading alerts...</p></div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      const $ = (id) => document.getElementById(id);
+
+      function el(tag, attrs, text) {
+        const node = document.createElement(tag);
+        if (attrs) {
+          for (const [k, v] of Object.entries(attrs)) {
+            node.setAttribute(k, v);
+          }
+        }
+        if (text !== undefined && text !== null) {
+          node.textContent = String(text);
+        }
+        return node;
+      }
+
+      function buildQuery() {
+        const params = new URLSearchParams();
+        const q = $("searchInput").value.trim();
+        const sev = $("severityFilter").value;
+        const status = $("statusFilter").value;
+        if (q) params.set("q", q);
+        if (sev) params.set("severity", sev);
+        if (status) params.set("status", status);
+        return params.toString();
+      }
+
+      async function loadStats() {
+        const res = await fetch("/api/stats");
+        const data = await res.json();
+        $("kpiEvents").textContent = data.total_events;
+        $("kpiAlerts").textContent = data.total_alerts;
+        $("kpiOpen").textContent = data.open_alerts;
+        $("kpiCritical").textContent = data.by_severity.CRITICAL || 0;
+        $("kpiHigh").textContent = data.by_severity.HIGH || 0;
+        $("kpiMedium").textContent = data.by_severity.MEDIUM || 0;
+
+        const mitreBox = $("mitreContainer");
+        mitreBox.textContent = "";
+        if (!data.by_mitre.length) {
+          mitreBox.appendChild(el("p", { class: "empty" }, "No detections yet."));
+        } else {
+          const table = el("table");
+          const thead = el("thead");
+          const hr = el("tr");
+          ["Technique", "Tactic", "Alerts"].forEach((h) => hr.appendChild(el("th", null, h)));
+          thead.appendChild(hr);
+          table.appendChild(thead);
+          const tbody = el("tbody");
+          data.by_mitre.forEach((row) => {
+            const tr = el("tr");
+            const tdId = el("td");
+            tdId.appendChild(el("span", { class: "mitre-tag" }, row.mitre_id));
+            tr.appendChild(tdId);
+            tr.appendChild(el("td", null, row.mitre_tactic));
+            tr.appendChild(el("td", null, row.count));
+            tbody.appendChild(tr);
+          });
+          table.appendChild(tbody);
+          mitreBox.appendChild(table);
+        }
+
+        const ipBox = $("ipContainer");
+        ipBox.textContent = "";
+        if (!data.top_source_ips.length) {
+          ipBox.appendChild(el("p", { class: "empty" }, "No source IPs recorded yet."));
+        } else {
+          const table = el("table");
+          const thead = el("thead");
+          const hr = el("tr");
+          ["Source IP", "Alerts", "Events"].forEach((h) => hr.appendChild(el("th", null, h)));
+          thead.appendChild(hr);
+          table.appendChild(thead);
+          const tbody = el("tbody");
+          data.top_source_ips.forEach((row) => {
+            const tr = el("tr");
+            tr.appendChild(el("td", null, row.source_ip));
+            tr.appendChild(el("td", null, row.alert_count));
+            tr.appendChild(el("td", null, row.event_total));
+            tbody.appendChild(tr);
+          });
+          table.appendChild(tbody);
+          ipBox.appendChild(table);
+        }
+      }
+
+      async function updateAlert(id, status, notes, feedbackEl) {
+        feedbackEl.textContent = "Saving...";
+        const res = await fetch(`/api/alerts/${id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status, notes }),
+        });
+        if (res.ok) {
+          feedbackEl.textContent = "Saved";
+          await loadStats();
+        } else {
+          feedbackEl.textContent = "Failed";
+        }
+      }
+
+      async function loadAlerts() {
+        const qs = buildQuery();
+        const res = await fetch(`/api/alerts${qs ? "?" + qs : ""}`);
+        const data = await res.json();
+        const box = $("alertsContainer");
+        box.textContent = "";
+
+        if (!data.alerts.length) {
+          box.appendChild(el("p", { class: "empty" }, "No alerts match the current filters."));
+          return;
+        }
+
+        const table = el("table");
+        const thead = el("thead");
+        const hr = el("tr");
+        ["Severity", "Alert & Evidence", "MITRE", "Source IP", "Count", "Last Seen", "Triage"].forEach((h) => {
+          hr.appendChild(el("th", null, h));
+        });
+        thead.appendChild(hr);
+        table.appendChild(thead);
+
+        const tbody = el("tbody");
+        data.alerts.forEach((a) => {
+          const tr = el("tr");
+
+          const tdSev = el("td");
+          tdSev.appendChild(el("span", { class: `badge badge-${a.severity}` }, a.severity));
+          tr.appendChild(tdSev);
+
+          const tdInfo = el("td");
+          tdInfo.appendChild(el("strong", null, a.title));
+          tdInfo.appendChild(el("div", { class: "subtitle" }, a.description));
+          if (a.evidence && a.evidence.length) {
+            tdInfo.appendChild(el("div", { class: "evidence" }, a.evidence[0]));
+          }
+          tr.appendChild(tdInfo);
+
+          const tdMitre = el("td");
+          tdMitre.appendChild(el("span", { class: "mitre-tag" }, a.mitre_id));
+          tdMitre.appendChild(el("div", { class: "subtitle" }, a.mitre_tactic));
+          tr.appendChild(tdMitre);
+
+          tr.appendChild(el("td", null, a.source_ip));
+          tr.appendChild(el("td", null, a.event_count));
+          tr.appendChild(el("td", null, a.last_seen));
+
+          const tdTriage = el("td");
+          const sel = el("select");
+          ["open", "investigating", "resolved", "false_positive"].forEach((st) => {
+            const opt = el("option", { value: st }, st.replace("_", " "));
+            if (a.status === st) opt.selected = true;
+            sel.appendChild(opt);
+          });
+          const notes = el("input", { type: "text", placeholder: "Analyst notes...", value: a.notes || "" });
+          notes.style.marginTop = "6px";
+          notes.style.width = "100%";
+          const saveBtn = el("button", { type: "button" }, "Save");
+          saveBtn.style.marginTop = "6px";
+          const fb = el("span", { class: "status-msg" }, "");
+          saveBtn.addEventListener("click", () => updateAlert(a.id, sel.value, notes.value, fb));
+
+          tdTriage.appendChild(sel);
+          tdTriage.appendChild(notes);
+          tdTriage.appendChild(saveBtn);
+          tdTriage.appendChild(fb);
+          tr.appendChild(tdTriage);
+
+          tbody.appendChild(tr);
+        });
+        table.appendChild(tbody);
+        box.appendChild(table);
+      }
+
+      async function refreshAll() {
+        await Promise.all([loadStats(), loadAlerts()]);
+      }
+
+      async function ingestLogs() {
+        const text = $("ingestInput").value.trim();
+        if (!text) {
+          $("ingestStatus").textContent = "Paste at least one log line first.";
+          return;
+        }
+        $("ingestStatus").textContent = "Analyzing...";
+        const res = await fetch("/api/ingest", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ logs: text }),
+        });
+        const data = await res.json();
+        if (res.ok) {
+          $("ingestStatus").textContent = `Ingested ${data.ingested} events, created ${data.alerts_created} new alerts.`;
+          $("ingestInput").value = "";
+          await refreshAll();
+        } else {
+          $("ingestStatus").textContent = data.error || "Ingestion failed.";
+        }
+      }
+
+      $("refreshBtn").addEventListener("click", refreshAll);
+      $("applyFilterBtn").addEventListener("click", loadAlerts);
+      $("ingestBtn").addEventListener("click", ingestLogs);
+      $("exportJsonBtn").addEventListener("click", () => {
+        const qs = buildQuery();
+        window.location.href = `/api/export?format=json${qs ? "&" + qs : ""}`;
+      });
+      $("exportCsvBtn").addEventListener("click", () => {
+        const qs = buildQuery();
+        window.location.href = `/api/export?format=csv${qs ? "&" + qs : ""}`;
+      });
+
+      refreshAll();
+    })();
+  </script>
+</body>
+</html>

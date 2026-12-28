@@ -1,0 +1,47 @@
+# Multi-stage synthetic attack log for testing and demo purposes (RFC 5737 documentation IPs)
+# Stage 1: Firewall port scan (T1046) from 203.0.113.55
+Dec 28 02:10:01 edge-fw kernel: [UFW BLOCK] IN=eth0 OUT= SRC=203.0.113.55 DST=192.0.2.10 PROTO=TCP SPT=49100 DPT=21
+Dec 28 02:10:04 edge-fw kernel: [UFW BLOCK] IN=eth0 OUT= SRC=203.0.113.55 DST=192.0.2.10 PROTO=TCP SPT=49101 DPT=22
+Dec 28 02:10:07 edge-fw kernel: [UFW BLOCK] IN=eth0 OUT= SRC=203.0.113.55 DST=192.0.2.10 PROTO=TCP SPT=49102 DPT=23
+Dec 28 02:10:10 edge-fw kernel: [UFW BLOCK] IN=eth0 OUT= SRC=203.0.113.55 DST=192.0.2.10 PROTO=TCP SPT=49103 DPT=80
+Dec 28 02:10:13 edge-fw kernel: [UFW BLOCK] IN=eth0 OUT= SRC=203.0.113.55 DST=192.0.2.10 PROTO=TCP SPT=49104 DPT=443
+Dec 28 02:10:16 edge-fw kernel: [UFW BLOCK] IN=eth0 OUT= SRC=203.0.113.55 DST=192.0.2.10 PROTO=TCP SPT=49105 DPT=3306
+Dec 28 02:10:19 edge-fw kernel: [UFW BLOCK] IN=eth0 OUT= SRC=203.0.113.55 DST=192.0.2.10 PROTO=TCP SPT=49106 DPT=5432
+Dec 28 02:10:22 edge-fw kernel: [UFW BLOCK] IN=eth0 OUT= SRC=203.0.113.55 DST=192.0.2.10 PROTO=TCP SPT=49107 DPT=6379
+Dec 28 02:10:25 edge-fw kernel: [UFW BLOCK] IN=eth0 OUT= SRC=203.0.113.55 DST=192.0.2.10 PROTO=TCP SPT=49108 DPT=8080
+
+# Stage 2: SSH brute force + user enumeration + eventual off-hours admin login (T1110.001, T1110.004, T1078)
+Dec 28 02:12:01 web-01 sshd[4410]: Failed password for invalid user guest from 198.51.100.25 port 52100 ssh2
+Dec 28 02:12:05 web-01 sshd[4411]: Failed password for invalid user oracle from 198.51.100.25 port 52101 ssh2
+Dec 28 02:12:09 web-01 sshd[4412]: Failed password for invalid user postgres from 198.51.100.25 port 52102 ssh2
+Dec 28 02:12:13 web-01 sshd[4413]: Failed password for invalid user deploy from 198.51.100.25 port 52103 ssh2
+Dec 28 02:12:17 web-01 sshd[4414]: Failed password for root from 198.51.100.25 port 52104 ssh2
+Dec 28 02:12:21 web-01 sshd[4415]: Failed password for root from 198.51.100.25 port 52105 ssh2
+Dec 28 02:12:25 web-01 sshd[4416]: Failed password for root from 198.51.100.25 port 52106 ssh2
+Dec 28 02:12:29 web-01 sshd[4417]: Failed password for root from 198.51.100.25 port 52107 ssh2
+Dec 28 02:12:33 web-01 sshd[4418]: Failed password for root from 198.51.100.25 port 52108 ssh2
+Dec 28 02:12:37 web-01 sshd[4419]: Failed password for root from 198.51.100.25 port 52109 ssh2
+Dec 28 02:12:50 web-01 sshd[4420]: Accepted password for root from 198.51.100.25 port 52110 ssh2
+
+# Stage 3: Web reconnaissance & exploitation attempts (T1595.002, T1190, T1059.007, T1083)
+198.51.100.77 - - [28/Dec/2026:02:15:10 +0000] "GET /search?q=%27+UNION+SELECT+username,password+FROM+users-- HTTP/1.1" 200 1842 "-" "sqlmap/1.8"
+198.51.100.77 - - [28/Dec/2026:02:15:15 +0000] "GET /profile?name=<script>alert(1)</script> HTTP/1.1" 200 945 "-" "Mozilla/5.0"
+198.51.100.77 - - [28/Dec/2026:02:15:20 +0000] "GET /download?file=../../../../etc/passwd HTTP/1.1" 403 312 "-" "Mozilla/5.0"
+203.0.113.99 - - [28/Dec/2026:02:16:01 +0000] "GET /admin.bak HTTP/1.1" 404 162 "-" "Mozilla/5.0"
+203.0.113.99 - - [28/Dec/2026:02:16:02 +0000] "GET /wp-login.php HTTP/1.1" 404 162 "-" "Mozilla/5.0"
+203.0.113.99 - - [28/Dec/2026:02:16:03 +0000] "GET /.env HTTP/1.1" 404 162 "-" "Mozilla/5.0"
+203.0.113.99 - - [28/Dec/2026:02:16:04 +0000] "GET /config.php.bak HTTP/1.1" 404 162 "-" "Mozilla/5.0"
+203.0.113.99 - - [28/Dec/2026:02:16:05 +0000] "GET /db.sql HTTP/1.1" 404 162 "-" "Mozilla/5.0"
+203.0.113.99 - - [28/Dec/2026:02:16:06 +0000] "GET /phpinfo.php HTTP/1.1" 404 162 "-" "Mozilla/5.0"
+203.0.113.99 - - [28/Dec/2026:02:16:07 +0000] "GET /backup.zip HTTP/1.1" 404 162 "-" "Mozilla/5.0"
+203.0.113.99 - - [28/Dec/2026:02:16:08 +0000] "GET /server-status HTTP/1.1" 404 162 "-" "Mozilla/5.0"
+203.0.113.99 - - [28/Dec/2026:02:16:09 +0000] "GET /actuator/env HTTP/1.1" 404 162 "-" "Mozilla/5.0"
+203.0.113.99 - - [28/Dec/2026:02:16:10 +0000] "GET /debug/vars HTTP/1.1" 404 162 "-" "Mozilla/5.0"
+
+# Stage 4: Privilege escalation attempt via sudo (T1548.003)
+Dec 28 02:20:01 web-01 sudo[5010]: www-data : 3 incorrect password attempts ; TTY=pts/1 ; PWD=/tmp ; USER=root ; COMMAND=/bin/bash
+Dec 28 02:20:15 web-01 sudo[5011]: www-data : user NOT in sudoers ; TTY=pts/1 ; PWD=/tmp ; USER=root ; COMMAND=/usr/bin/cat /etc/shadow
+Dec 28 02:20:30 web-01 sudo[5012]: pam_unix(sudo:auth): authentication failure; logname= uid=33 euid=0 tty=/dev/pts/1 ruser=www-data user=www-data
+
+# Stage 5: Structured JSON event
+{"timestamp":"2026-12-28T02:25:00Z","source":"nginx","event_type":"http_request","source_ip":"192.0.2.88","method":"GET","path":"/items?id=1%20OR%201=1","status_code":200,"user_agent":"curl/8.5"}
